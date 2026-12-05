@@ -5,7 +5,7 @@ import requests
 
 from config import load_env
 from constants import CATEGORY_MAP
-from filtering import parse_price_filter, price_to_float
+from filtering import format_price, parse_price_filter, price_to_float
 
 PRODUCTION_TOKEN_URL = "https://api.ebay.com/identity/v1/oauth2/token"
 DEFAULT_SCOPE = "https://api.ebay.com/oauth/api_scope"
@@ -103,7 +103,9 @@ def ebay_api_search(search_term, token=None, page=1):
         price_str = ""
         if "price" in item and "value" in item["price"]:
             price_value = price_to_float(item["price"]["value"])
-            price_str = f"{item['price']['value']} {item['price'].get('currency', 'EUR')}"
+            price_str = format_price(
+                item["price"]["value"], item["price"].get("currency", "EUR")
+            )
 
         image = item.get("image") or {}
         image_url = image.get("imageUrl", "")

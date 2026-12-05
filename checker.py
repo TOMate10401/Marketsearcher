@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 import requests
 from bs4 import BeautifulSoup
 
-from filtering import price_to_float
+from filtering import format_price, price_to_float
 from scrapers.common import get
 
 PRICE_TOLERANCE = 0.05
@@ -117,7 +117,9 @@ def check_ebay(link, token):
     price_obj = data.get("price") or {}
     price = price_obj.get("value")
     price_str = (
-        f"{price} {price_obj.get('currency', 'EUR')}" if price is not None else ""
+        format_price(price, price_obj.get("currency", "EUR"))
+        if price is not None
+        else ""
     )
     return _result(
         STATUS_OK,

@@ -13,6 +13,10 @@ def price_to_float(price_str):
         return None
     if "," in cleaned:
         cleaned = cleaned.replace(".", "").replace(",", ".")
+    elif "." in cleaned:
+        parts = cleaned.split(".")
+        if all(len(p) == 3 for p in parts[1:]):
+            cleaned = "".join(parts)
     try:
         return float(cleaned)
     except ValueError:
@@ -30,6 +34,18 @@ def parse_price_filter(value):
     except ValueError:
         return None
     return parsed if parsed >= 0 else None
+
+
+def format_price(value, currency="EUR"):
+    """Formatiert wie die uebrigen Inserate: '350 €' bzw. '350,50 €' (EUR)."""
+    try:
+        amount = float(value)
+    except (TypeError, ValueError):
+        return ""
+    symbol = "\u20ac" if currency == "EUR" else currency
+    if amount == int(amount):
+        return f"{int(amount)} {symbol}"
+    return f"{amount:.2f}".replace(".", ",") + f" {symbol}"
 
 
 def parse_exclude(value):

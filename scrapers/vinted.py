@@ -60,7 +60,7 @@ def vinted_scrape(search_term):
         product_id = id_div["data-testid"].split("-")[-1]
 
         def _text(testid):
-            el = item.find("p", {"data-testid": testid})
+            el = item.find(attrs={"data-testid": testid})
             return el.text.strip() if el else ""
 
         def _attr(tag, testid, attr):

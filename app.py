@@ -6,20 +6,13 @@ from datetime import datetime
 import streamlit as st
 
 import db
-from checker import (
-    STATUS_GONE,
-    check_favorites,
-    extract_item_id,
-    price_changed,
-)
+from checker import STATUS_GONE, check_favorites, extract_item_id
 from constants import MAX_WISHES, SORT_OPTIONS
 from favorites import (
-    add_favorite,
     apply_check_result,
     item_key,
     items_to_csv,
     load_favorites,
-    remove_favorite,
     remove_gone,
     save_favorites,
 )
@@ -33,8 +26,13 @@ from filtering import (
 )
 from scrapers import check_sources, get_ebay_token, run_sources
 from search_form import build_search_form
-from ui_common import fav_button_key, load_image_bytes, render_title_link
-from wishlist_ui import DEFAULT_QUERY, render_wish_detail, render_wishlist_page
+from ui_common import render_fav_toggle, render_item_body
+from wishlist_ui import (
+    DEFAULT_QUERY,
+    build_wish_query,
+    render_wish_detail,
+    render_wishlist_page,
+)
 
 
 def _search_signature(search_term, use_vinted, use_ebay, use_kleinanzeigen):
@@ -52,25 +50,9 @@ def _saved(key, default):
 
 
 def _save_search_state(search_term, use_vinted, use_ebay, use_kleinanzeigen, sort_option):
-    st.session_state.saved_search = {
-        "category": search_term["category"],
-        "term": search_term["term"],
-        "use_vinted": use_vinted,
-        "use_ebay": use_ebay,
-        "use_kleinanzeigen": use_kleinanzeigen,
-        "gender": search_term.get("gender", ""),
-        "size": search_term.get("size", []),
-        "condition": search_term.get("condition", []),
-        "min_price": search_term["min_price"],
-        "max_price": search_term["max_price"],
-        "exclude": search_term["exclude"],
-        "required": search_term["required"],
-        "required_title_only": search_term["required_title_only"],
-        "hide_defect": search_term["hide_defect"],
-        "zip": search_term["zip"],
-        "radius": search_term["radius"],
-        "sort": sort_option,
-    }
+    st.session_state.saved_search = build_wish_query(
+        search_term, use_vinted, use_ebay, use_kleinanzeigen, sort_option
+    )
 
 
 CHECK_CACHE_TTL = 600
@@ -85,100 +67,29 @@ def _source_health(ebay_token):
 
 def _render_source_health():
     token = st.session_state.get("ebay_token")
+    if not token:
+        token = get_ebay_token()
+        st.session_state.ebay_token = token
     health = _source_health(token or "")
     parts = []
     for source, ok in health.items():
         icon = "🟢" if ok else "🔴"
         parts.append(f"{icon} {source}")
-    st.caption("Quellen-Status: " + " · ".join(parts) + f" (aktualisiert alle {HEALTH_CACHE_TTL // 60} Min.)")
+    st.caption("Quellen-Status: " + " · ".join(parts))
 
 
 def _render_card(item, favorites):
-    key = item_key(item)
-    is_favorite = key in favorites
-
     with st.container(border=True):
-        img_data = load_image_bytes(item.get("image_url"))
-        if img_data:
-            st.image(img_data)
-
-        render_title_link(item.get("title"), item.get("link"), star=is_favorite)
-
-        if item.get("distance"):
-            st.caption(item["distance"])
-
-        if item.get("price"):
-            st.markdown(f"💰 **{item['price']}**")
-        if item.get("condition"):
-            st.caption(item["condition"])
-
-        if st.button(
-            "★" if is_favorite else "☆",
-            key=f"fav-{fav_button_key(key)}",
-            use_container_width=True,
-        ):
-            if is_favorite:
-                remove_favorite(st.session_state.favorites, item)
-            else:
-                add_favorite(
-                    st.session_state.favorites,
-                    item,
-                    datetime.now().strftime("%Y-%m-%d %H:%M"),
-                )
-            save_favorites(st.session_state.favorites)
-            st.rerun()
+        render_item_body(item, item_key(item) in favorites)
+        render_fav_toggle(item, favorites)
 
 
 def _render_favorite_card(entry, favorites):
     """Karte fuer die Favoriten-Seite mit Verfuegbarkeits-/Preis-Badge."""
-    key = item_key(entry)
-    is_favorite = key in favorites
     gone = entry.get("check_status") == STATUS_GONE
-
     with st.container(border=True):
-        if gone:
-            st.caption("Nicht mehr verfügbar")
-        img_data = None if gone else load_image_bytes(entry.get("image_url"))
-        if img_data:
-            st.image(img_data)
-
-        render_title_link(
-            entry.get("title"), entry.get("link") if not gone else "", star=is_favorite
-        )
-
-        if entry.get("distance"):
-            st.caption(entry["distance"])
-
-        if gone:
-            st.markdown(f"~~{entry.get('price', '')}~~")
-        else:
-            current_price = entry.get("current_price") or ""
-            if current_price and price_changed(
-                entry.get("price_value"), entry.get("current_price_value")
-            ):
-                st.markdown(f"💰 **{current_price}**")
-                st.caption(f"Zuletzt gespeicherter Preis: {entry.get('price', '')}")
-            elif entry.get("price"):
-                st.markdown(f"💰 **{entry['price']}**")
-
-        if entry.get("condition"):
-            st.caption(entry["condition"])
-
-        if st.button(
-            "★" if is_favorite else "☆",
-            key=f"fav-{fav_button_key(key)}",
-            use_container_width=True,
-        ):
-            if is_favorite:
-                remove_favorite(st.session_state.favorites, entry)
-            else:
-                add_favorite(
-                    st.session_state.favorites,
-                    entry,
-                    datetime.now().strftime("%Y-%m-%d %H:%M"),
-                )
-            save_favorites(st.session_state.favorites)
-            st.rerun()
+        render_item_body(entry, item_key(entry) in favorites, gone=gone)
+        render_fav_toggle(entry, favorites)
 
 
 def _render_grid(items, favorites, columns=3):
@@ -295,28 +206,12 @@ def _save_current_search_as_wish(search_term, use_vinted, use_ebay, use_kleinanz
         return
     term = search_term["term"].strip()
     name = term or "Wunsch"
-    query = {**DEFAULT_QUERY}
-    query.update(
-        {
-            "category": search_term["category"],
-            "term": search_term["term"],
-            "use_vinted": use_vinted,
-            "use_ebay": use_ebay,
-            "use_kleinanzeigen": use_kleinanzeigen,
-            "gender": search_term.get("gender", ""),
-            "size": search_term.get("size", []),
-            "condition": search_term.get("condition", []),
-            "min_price": search_term["min_price"],
-            "max_price": search_term["max_price"],
-            "exclude": search_term["exclude"],
-            "required": search_term["required"],
-            "required_title_only": search_term["required_title_only"],
-            "hide_defect": search_term["hide_defect"],
-            "zip": search_term["zip"],
-            "radius": search_term["radius"],
-            "sort": sort_option,
-        }
-    )
+    query = {
+        **DEFAULT_QUERY,
+        **build_wish_query(
+            search_term, use_vinted, use_ebay, use_kleinanzeigen, sort_option
+        ),
+    }
     wish_id = db.create_wish(conn, name, query)
     st.session_state.view = "wish_detail"
     st.session_state.wish_id = wish_id
@@ -327,7 +222,6 @@ def main():
     st.title("Marketsearcher")
 
     os.environ["EBAY_ENV"] = "production"
-    st.caption("🔧 Verwende eBay Production (echte Daten)")
 
     if "db_conn" not in st.session_state:
         db.init_db()
