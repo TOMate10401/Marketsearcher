@@ -32,6 +32,18 @@ def parse_price_filter(value):
     return parsed if parsed >= 0 else None
 
 
+def format_price(value, currency="EUR"):
+    """Formatiert wie die uebrigen Inserate: '350 €' bzw. '350,50 €' (EUR)."""
+    try:
+        amount = float(value)
+    except (TypeError, ValueError):
+        return ""
+    symbol = "\u20ac" if currency == "EUR" else currency
+    if amount == int(amount):
+        return f"{int(amount)} {symbol}"
+    return f"{amount:.2f}".replace(".", ",") + f" {symbol}"
+
+
 def parse_exclude(value):
     if not value:
         return []

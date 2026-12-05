@@ -90,7 +90,7 @@ def _render_source_health():
     for source, ok in health.items():
         icon = "🟢" if ok else "🔴"
         parts.append(f"{icon} {source}")
-    st.caption("Quellen-Status: " + " · ".join(parts) + f" (aktualisiert alle {HEALTH_CACHE_TTL // 60} Min.)")
+    st.caption("Quellen-Status: " + " · ".join(parts))
 
 
 def _render_card(item, favorites):
@@ -327,7 +327,6 @@ def main():
     st.title("Marketsearcher")
 
     os.environ["EBAY_ENV"] = "production"
-    st.caption("🔧 Verwende eBay Production (echte Daten)")
 
     if "db_conn" not in st.session_state:
         db.init_db()
