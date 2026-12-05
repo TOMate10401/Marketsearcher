@@ -72,6 +72,8 @@ def kleinanzeigen_scraper(search_term, page=1):
 
         price = ""
         for el in art.find_all(string=re.compile(r"€|VB|Zu verschenken")):
+            if el.find_parent(["script", "style"]):
+                continue
             price = " ".join(el.split())
             break
 

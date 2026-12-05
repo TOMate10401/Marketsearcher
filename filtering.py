@@ -13,6 +13,10 @@ def price_to_float(price_str):
         return None
     if "," in cleaned:
         cleaned = cleaned.replace(".", "").replace(",", ".")
+    elif "." in cleaned:
+        parts = cleaned.split(".")
+        if all(len(p) == 3 for p in parts[1:]):
+            cleaned = "".join(parts)
     try:
         return float(cleaned)
     except ValueError:
