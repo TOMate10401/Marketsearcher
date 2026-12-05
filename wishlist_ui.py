@@ -275,7 +275,13 @@ def render_wish_detail(conn, wish_id):
 
 
 def render_wishlist_page(conn):
-    st.header("🎯 Wunschliste")
+    head_col, back_col = st.columns([4, 1])
+    with head_col:
+        st.header("🎯 Wunschliste")
+    with back_col:
+        if st.button("← Zurück zur Suche", use_container_width=True):
+            st.session_state.view = "search"
+            st.rerun()
 
     wishes = db.list_wishes(conn)
 
