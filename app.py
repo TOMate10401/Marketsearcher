@@ -85,6 +85,9 @@ def _source_health(ebay_token):
 
 def _render_source_health():
     token = st.session_state.get("ebay_token")
+    if not token:
+        token = get_ebay_token()
+        st.session_state.ebay_token = token
     health = _source_health(token or "")
     parts = []
     for source, ok in health.items():
